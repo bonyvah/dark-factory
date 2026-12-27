@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block body %}
+<p><a href="/">&larr; back</a></p>
+<h1>run #{{run.id}} <span class="pill {{run.state}}">{{run.state}}</span></h1>
+<p>{% if ticket %}<a href="{{ticket.url}}">{{ticket.id}}</a> {{ticket.title}}{% endif %}
+{% if run.pr_url %} &middot; <a href="{{run.pr_url}}">PR</a>{% endif %} &middot; ${{ '%.2f'|format(run.cost_usd or 0) }}</p>
+{% if live %}<form method="post" action="/runs/{{run.id}}/cancel"><button>cancel run</button></form>{% endif %}
+{% if run.error %}<pre class="warn">{{run.error}}</pre>{% endif %}
+<h2>Events</h2><div id="ev">
+{% for e in events %}<div class="ev" data-id="{{e.id}}"><span class="k">{{e.ts|ts}} {{e.kind}}</span> {{e.message}}</div>{% endfor %}</div>
+{% if live %}<script>
+let last={{ events[-1].id if events else 0 }};
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function tick(){
+  const r=await (await fetch('/api/runs/{{run.id}}/events?after='+last)).json();
+  for(const e of r.events){last=e.id;const d=document.createElement('div');d.className='ev';
+    d.innerHTML='<span class="k">'+esc(new Date(e.ts*1000).toLocaleTimeString()+' '+e.kind)+'</span> '+esc(e.message);document.getElementById('ev').appendChild(d)}
+  if(r.live)setTimeout(tick,2000);else location.reload();
+}
+setTimeout(tick,2000)</script>{% endif %}
+{% endblock %}

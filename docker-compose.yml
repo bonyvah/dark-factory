@@ -1,0 +1,18 @@
+# Self-contained: no GitHub Actions. `cp .env.example .env`, edit factory.yaml, `make up`.
+# Sandboxes are sibling containers started through the docker socket, so DATA_DIR is mounted
+# at the same absolute path inside and outside (bind-mount paths must match the host).
+services:
+  factory:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      FACTORY_CONFIG: /etc/factory/factory.yaml
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./factory.yaml:/etc/factory/factory.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${DATA_DIR}:${DATA_DIR}
+    user: "${UID:-1000}:${GID:-1000}"
+    group_add: ["${DOCKER_GID:-999}"]

@@ -1,0 +1,58 @@
+# dark-factory config. Secrets are env var NAMES only; export them in the shell / .env.
+data_dir: ~/.dark-factory
+poll_interval: 60       # seconds between source polls
+concurrency: 1          # parallel runs (each gets its own sandbox container)
+max_turns: 80
+agent_timeout: 3600
+max_fix_rounds: 2       # verify failures fed back to the coder
+max_review_rounds: 2
+
+# Any provider can fill any role. Mix freely.
+providers:
+  claude:                # Claude Pro/Max subscription: run `claude setup-token`, export the token
+    type: claude-cli
+    env: [CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY]
+  codex:                 # ChatGPT login (mount an auth dir) or OPENAI_API_KEY
+    type: codex-cli
+    env: [OPENAI_API_KEY]
+    # mounts: ["~/.dark-factory/codex:/home/factory/.codex"]
+  openai:                # raw OpenAI-compatible API; change base_url for Ollama, OpenRouter, vLLM...
+    type: openai
+    api_key_env: OPENAI_API_KEY
+    base_url: https://api.openai.com/v1
+
+roles:
+  coder:    {provider: claude, model: sonnet}
+  reviewer: {provider: codex,  model: gpt-5}   # omit to skip the review pass
+
+targets:
+  kuzot:
+    repo: bonyvah/kuzot
+    base_branch: main
+    token_env: GITHUB_TOKEN        # fine-grained PAT: contents + pull requests (+ issues) write
+    setup:
+      - cd backend && uv sync
+    verify:
+      - cd backend && uv run pytest -q
+    instructions: "Backend is FastAPI in backend/app, frontend is React in frontend/src."
+
+sources:
+  - {type: github, name: kuzot-issues, target: kuzot, repo: bonyvah/kuzot, label: factory}
+  # - type: jira
+  #   name: kuz-jira
+  #   target: kuzot
+  #   base_url: https://yourorg.atlassian.net
+  #   jql: 'project = KUZ AND labels = factory AND statusCategory != Done'
+  #   transitions: {started: In Progress, pr_open: In Review}
+
+sandbox:
+  mode: docker          # "local" runs agents on the host with no isolation
+  image: dark-factory-sandbox:latest
+  memory: 4g
+  cpus: 2
+  network: bridge
+
+web:
+  host: 127.0.0.1
+  port: 8787
+  password_env: FACTORY_DASHBOARD_PASSWORD   # set it to require basic auth

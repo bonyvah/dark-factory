@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block body %}
+<h1>dark-factory</h1>
+<div class="stats">
+{% for k,v in counts.items() %}<div class="stat"><span class="pill {{k}}">{{k}}</span> {{v}}</div>{% endfor %}
+<div class="stat">spent ${{ '%.2f'|format(spent) }}</div>
+<form method="post" action="/poll"><button>poll now</button></form>
+</div>
+{% if poll_error %}<p class="warn">poll error: {{ poll_error }}</p>{% endif %}
+<h2>Tickets</h2><div class="tbl"><table>
+<tr><th>ticket</th><th>state</th><th>tries</th><th>PR</th><th></th></tr>
+{% for t in tickets %}<tr>
+<td><a href="{{t.url}}">{{t.id}}</a> {{t.title}}</td><td><span class="pill {{t.state}}">{{t.state}}</span></td><td>{{t.attempts}}</td>
+<td>{% if t.pr_url %}<a href="{{t.pr_url}}">PR</a>{% endif %}</td>
+<td>{% if t.state in ('failed','needs_info','skipped','pr_open') %}<form method="post" action="/tickets/retry"><input type="hidden" name="id" value="{{t.id}}"><button>retry</button></form>{% endif %}
+{% if t.state in ('queued','failed','needs_info') %}<form method="post" action="/tickets/skip"><input type="hidden" name="id" value="{{t.id}}"><button>skip</button></form>{% endif %}</td>
+</tr>{% else %}<tr><td colspan="5">no tickets yet</td></tr>{% endfor %}</table></div>
+<h2>Runs</h2><div class="tbl"><table>
+<tr><th>run</th><th>ticket</th><th>state</th><th>started</th><th>cost</th><th>result</th></tr>
+{% for r in runs %}<tr><td><a href="/runs/{{r.id}}">#{{r.id}}</a></td><td>{{r.ticket_id}}</td>
+<td><span class="pill {{r.state}}">{{r.state}}</span></td><td>{{r.started|ts}}</td><td>${{ '%.2f'|format(r.cost_usd or 0) }}</td>
+<td>{% if r.pr_url %}<a href="{{r.pr_url}}">PR</a>{% elif r.error %}{{ r.error[:120] }}{% endif %}</td></tr>
+{% else %}<tr><td colspan="6">no runs yet</td></tr>{% endfor %}</table></div>
+<script>setTimeout(()=>location.reload(),10000)</script>
+{% endblock %}
